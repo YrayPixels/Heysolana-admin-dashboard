@@ -1655,6 +1655,22 @@ export interface ProcessingFeeSettings {
   whatsapp_button_url_base: string;
   /** Secret path token for the view-only investor dashboard URL */
   investor_view_token: string;
+  /** Outbound mail transport driver (smtp | sendmail | log | array) */
+  mail_mailer: string;
+  /** SMTP encryption: '' (none) | ssl (465) | tls (587) */
+  mail_scheme: string;
+  /** SMTP server host */
+  mail_host: string;
+  /** SMTP server port */
+  mail_port: string;
+  /** SMTP auth username */
+  mail_username: string;
+  /** SMTP auth password */
+  mail_password: string;
+  /** Global from address for outbound mail */
+  mail_from_address: string;
+  /** Global from display name for outbound mail */
+  mail_from_name: string;
   /** Master switch for Hey Points (cashback earn + redeem in wallet). */
   hey_points_enabled: string;
   airtime_cashback_enabled: string;
@@ -3322,6 +3338,14 @@ export const updateProcessingFeeSettings = async (
     whatsapp_button_mode?: 'redirect' | 'suffix';
     whatsapp_button_url_base?: string;
     investor_view_token?: string;
+    mail_mailer?: string;
+    mail_scheme?: string;
+    mail_host?: string;
+    mail_port?: number;
+    mail_username?: string;
+    mail_password?: string;
+    mail_from_address?: string;
+    mail_from_name?: string;
   }>
 ): Promise<ProcessingFeeSettings | null> => {
   try {
