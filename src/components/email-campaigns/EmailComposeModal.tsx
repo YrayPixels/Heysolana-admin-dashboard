@@ -284,7 +284,7 @@ export const EmailComposeModal = ({
             <div className="space-y-2">
               <Label>Subject</Label>
               <Input
-                placeholder="e.g. New feature in HeySolana"
+                placeholder="e.g. New feature in Orova"
                 value={subject}
                 onChange={(event) => setSubject(event.target.value)}
                 maxLength={255}

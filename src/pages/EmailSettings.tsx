@@ -300,7 +300,7 @@ const EmailSettings = () => {
                   value={form.from_name ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, from_name: e.target.value }))}
                   className="bg-white/5 border-white/10"
-                  placeholder="HeySolana"
+                  placeholder="Orova"
                 />
               </div>
             </div>
