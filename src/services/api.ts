@@ -3637,18 +3637,50 @@ export const markAdminMailMessageRead = async (id: number): Promise<AdminMailMes
 
 export const syncAdminMailInbox = async (
   account_id: number,
-  limit = 50
-): Promise<{ imported: number; skipped: number } | null> => {
+  limit = 50,
+  folder: "inbox" | "sent" = "inbox"
+): Promise<{ imported: number; skipped: number; folder?: string } | null> => {
   try {
     const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail/sync`, {
       method: "POST",
-      body: JSON.stringify({ account_id, limit }),
+      body: JSON.stringify({ account_id, limit, folder }),
     });
     const json = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(getMailErrorMessage(json, `Inbox sync failed: ${response.statusText}`));
+      throw new Error(getMailErrorMessage(json, `Mail sync failed: ${response.statusText}`));
     }
-    toast.success(`Synced inbox (${json.data?.imported ?? 0} new)`);
+    const label = folder === "sent" ? "sent" : "inbox";
+    toast.success(`Synced ${label} (${json.data?.imported ?? 0} new)`);
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const processAdminMailOutbox = async (params: {
+  account_id?: number;
+  limit?: number;
+  retry_failed?: boolean;
+} = {}): Promise<{
+  processed: number;
+  sent: number;
+  failed: number;
+  remaining: number;
+  retried_failed?: number;
+} | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail/outbox/process`, {
+      method: "POST",
+      body: JSON.stringify(params),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Outbox process failed: ${response.statusText}`));
+    }
+    const sent = json.data?.sent ?? 0;
+    const failed = json.data?.failed ?? 0;
+    toast.success(`Outbox: ${sent} sent, ${failed} failed`);
     return json.data ?? null;
   } catch (error) {
     handleError(error);

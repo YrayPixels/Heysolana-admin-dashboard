@@ -54,6 +54,7 @@ import {
   getEmailCampaigns,
   getMailAccounts,
   markAdminMailMessageRead,
+  processAdminMailOutbox,
   sendAdminDirectMail,
   syncAdminMailInbox,
   updateAdminMailPreferences,
@@ -190,14 +191,29 @@ const EmailMessaging = () => {
     if (!accountId) return;
     setSyncing(true);
     try {
-      await syncAdminMailInbox(accountId);
-      await queryClient.invalidateQueries({ queryKey: ["admin-mail-messages"] });
-      await queryClient.invalidateQueries({ queryKey: ["mail-accounts"] });
-      await queryClient.invalidateQueries({ queryKey: ["admin-inbox-unread-count"] });
+      if (folder === "outbox") {
+        await processAdminMailOutbox({
+          account_id: accountId,
+          limit: 50,
+          retry_failed: true,
+        });
+        await queryClient.invalidateQueries({ queryKey: ["admin-mail-outbox"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin-mail-messages"] });
+      } else {
+        await syncAdminMailInbox(accountId, 50, folder === "sent" ? "sent" : "inbox");
+        await queryClient.invalidateQueries({ queryKey: ["admin-mail-messages"] });
+        await queryClient.invalidateQueries({ queryKey: ["mail-accounts"] });
+        if (folder === "inbox") {
+          await queryClient.invalidateQueries({ queryKey: ["admin-inbox-unread-count"] });
+        }
+      }
     } finally {
       setSyncing(false);
     }
   };
+
+  const syncLabel =
+    folder === "outbox" ? "Process outbox" : folder === "sent" ? "Sync sent" : "Sync inbox";
 
   const handleDirectSend = async (payload: AdminDirectMailPayload) => {
     setDirectSending(true);
@@ -293,7 +309,7 @@ const EmailMessaging = () => {
               <>
                 <Button variant="outline" onClick={handleSync} disabled={!accountId || syncing}>
                   <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />
-                  Sync inbox
+                  {syncing ? "Syncing..." : syncLabel}
                 </Button>
                 <Button
                   className="bg-violet-600 hover:bg-violet-700"
@@ -464,7 +480,12 @@ const EmailMessaging = () => {
                     </div>
                   ) : messages.length === 0 ? (
                     <p className="p-6 text-sm text-muted-foreground text-center">
-                      No messages. {folder === "inbox" ? "Try Sync inbox." : ""}
+                      No messages.{" "}
+                      {folder === "inbox"
+                        ? "Try Sync inbox."
+                        : folder === "sent"
+                          ? "Try Sync sent."
+                          : "Try Process outbox."}
                     </p>
                   ) : (
                     messages.map((message) => (
