@@ -82,6 +82,7 @@ const NAV_GROUPS: NavGroup[] = [
       { name: "Notification nudges", icon: <Megaphone className="h-5 w-5" />, path: "/notification-nudges" },
       { name: "WhatsApp messaging", icon: <MessageCircle className="h-5 w-5" />, path: "/whatsapp-messaging" },
       { name: "Email messaging", icon: <Mail className="h-5 w-5" />, path: "/email-messaging" },
+      { name: "Email settings", icon: <Mail className="h-5 w-5" />, path: "/email-settings" },
     ],
   },
   {

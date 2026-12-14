@@ -36,6 +36,7 @@ import {
   EmailCampaignPayload,
   EmailTargetMode,
   getUsers,
+  MailAccount,
   previewEmailCampaign,
   User,
 } from "@/services/api";
@@ -58,6 +59,8 @@ interface EmailComposeModalProps {
   sending: boolean;
   onSaveDraft: (payload: EmailCampaignPayload) => Promise<void>;
   onSend: (payload: EmailCampaignPayload) => Promise<void>;
+  mailAccounts?: MailAccount[];
+  defaultMailAccountId?: number | null;
 }
 
 export const EmailComposeModal = ({
@@ -67,6 +70,8 @@ export const EmailComposeModal = ({
   sending,
   onSaveDraft,
   onSend,
+  mailAccounts = [],
+  defaultMailAccountId = null,
 }: EmailComposeModalProps) => {
   const confirm = useConfirm();
   const [subject, setSubject] = useState(emptyForm.subject);
@@ -78,6 +83,7 @@ export const EmailComposeModal = ({
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [targetMode, setTargetMode] = useState<EmailTargetMode>(emptyForm.targetMode);
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>(emptyForm.selectedUserIds);
+  const [mailAccountId, setMailAccountId] = useState<string>("");
   const [page, setPage] = useState(1);
   const [preview, setPreview] = useState<{ recipient_count: number } | null>(null);
 
@@ -106,10 +112,19 @@ export const EmailComposeModal = ({
       setDebouncedSearch("");
       setTargetMode(emptyForm.targetMode);
       setSelectedUserIds(emptyForm.selectedUserIds);
+      setMailAccountId("");
       setPage(1);
       setPreview(null);
+      return;
     }
-  }, [open]);
+
+    const preferred =
+      (defaultMailAccountId &&
+        mailAccounts.find((a) => a.id === defaultMailAccountId)?.id) ||
+      mailAccounts.find((a) => a.is_system_default)?.id ||
+      mailAccounts[0]?.id;
+    setMailAccountId(preferred ? String(preferred) : "");
+  }, [open, defaultMailAccountId, mailAccounts]);
 
   const buildPreviewPayload = useCallback(
     () => ({
@@ -122,6 +137,7 @@ export const EmailComposeModal = ({
 
   const buildCampaignPayload = useCallback(
     (sendNow: boolean): EmailCampaignPayload => ({
+      mail_account_id: mailAccountId ? Number(mailAccountId) : null,
       subject: subject.trim(),
       body: body.trim(),
       preview_text: previewText.trim() || null,
@@ -132,7 +148,17 @@ export const EmailComposeModal = ({
       user_ids: targetMode === "selected" ? selectedUserIds : undefined,
       send_now: sendNow,
     }),
-    [subject, body, previewText, ctaLabel, ctaUrl, targetMode, debouncedSearch, selectedUserIds]
+    [
+      mailAccountId,
+      subject,
+      body,
+      previewText,
+      ctaLabel,
+      ctaUrl,
+      targetMode,
+      debouncedSearch,
+      selectedUserIds,
+    ]
   );
 
   const refreshPreview = useCallback(async () => {
@@ -237,6 +263,24 @@ export const EmailComposeModal = ({
 
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="space-y-4">
+            {mailAccounts.length > 0 && (
+              <div className="space-y-2">
+                <Label>From mailbox</Label>
+                <Select value={mailAccountId} onValueChange={setMailAccountId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select mailbox" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mailAccounts.map((account) => (
+                      <SelectItem key={account.id} value={String(account.id)}>
+                        {account.name} ({account.from_address})
+                        {account.is_system_default ? " · system default" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-2">
               <Label>Subject</Label>
               <Input

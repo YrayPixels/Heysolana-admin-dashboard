@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Save, Percent, Wallet, Truck, ArrowLeftRight, Gift, Landmark, Bell, Share2, MessageCircle, Network, Copy, Check, ExternalLink, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -56,16 +57,6 @@ const Settings = () => {
   const [copiedInvestorLink, setCopiedInvestorLink] = useState(false);
   const [investorViewToken, setInvestorViewToken] = useState('');
   const [savingInvestor, setSavingInvestor] = useState(false);
-  const [mailMailer, setMailMailer] = useState('smtp');
-  const [mailScheme, setMailScheme] = useState('');
-  const [mailHost, setMailHost] = useState('');
-  const [mailPort, setMailPort] = useState('');
-  const [mailUsername, setMailUsername] = useState('');
-  const [mailPassword, setMailPassword] = useState('');
-  const [mailFromAddress, setMailFromAddress] = useState('');
-  const [mailFromName, setMailFromName] = useState('');
-  const [savingMail, setSavingMail] = useState(false);
-
   const { data: settings, isLoading } = useQuery({
     queryKey: ['processing-fee-settings'],
     queryFn: getProcessingFeeSettings,
@@ -143,40 +134,8 @@ const Settings = () => {
       );
       setWhatsappButtonUrlBase(settings.whatsapp_button_url_base ?? '');
       setInvestorViewToken(settings.investor_view_token ?? '');
-      setMailMailer(
-        ['smtp', 'sendmail', 'log', 'array'].includes(settings.mail_mailer ?? '')
-          ? settings.mail_mailer
-          : 'smtp'
-      );
-      setMailScheme(
-        ['', 'ssl', 'tls'].includes(settings.mail_scheme ?? '') ? settings.mail_scheme : ''
-      );
-      setMailHost(settings.mail_host ?? '');
-      setMailPort(settings.mail_port ?? '');
-      setMailUsername(settings.mail_username ?? '');
-      setMailPassword(settings.mail_password ?? '');
-      setMailFromAddress(settings.mail_from_address ?? '');
-      setMailFromName(settings.mail_from_name ?? '');
     }
   }, [settings]);
-
-  const handleSaveMail = async () => {
-    setSavingMail(true);
-    const result = await updateProcessingFeeSettings({
-      mail_mailer: mailMailer,
-      mail_scheme: mailScheme,
-      mail_host: mailHost.trim(),
-      mail_port: mailPort === '' ? undefined : Number(mailPort),
-      mail_username: mailUsername.trim(),
-      mail_password: mailPassword,
-      mail_from_address: mailFromAddress.trim(),
-      mail_from_name: mailFromName.trim(),
-    });
-    setSavingMail(false);
-    if (result) {
-      queryClient.setQueryData(['processing-fee-settings'], result);
-    }
-  };
 
   const handleSaveNotifications = async () => {
     setSavingNotifications(true);
@@ -422,133 +381,18 @@ const Settings = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Mail className="h-5 w-5" />
-              Mail server (SMTP)
+              Mailboxes (SMTP + IMAP)
             </CardTitle>
             <CardDescription>
-              Outbound mail transport and the global &quot;from&quot; address used by all emails
-              (welcome, verification codes, admin notifications, campaigns). Saved here overrides
-              the server .env values. Leave a field empty to fall back to .env.
+              Mail transport now lives under Email settings. Manage multiple SMTP/IMAP accounts,
+              set the system default used for transactional mail, and choose which mailbox powers
+              the admin inbox.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <div className="space-y-4 max-w-md">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            ) : (
-              <div className="grid gap-6 max-w-md">
-                <div className="space-y-2">
-                  <Label>Mailer</Label>
-                  <Select
-                    value={mailMailer}
-                    onValueChange={(value) => setMailMailer(value)}
-                  >
-                    <SelectTrigger className="bg-white/5 border-white/10">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="smtp">SMTP — external mail server</SelectItem>
-                      <SelectItem value="log">Log — write emails to the log file</SelectItem>
-                      <SelectItem value="sendmail">Sendmail — local server binary</SelectItem>
-                      <SelectItem value="array">Array — discard (testing only)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Encryption</Label>
-                  <Select
-                    value={mailScheme}
-                    onValueChange={(value) => setMailScheme(value)}
-                  >
-                    <SelectTrigger className="bg-white/5 border-white/10">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="">None</SelectItem>
-                      <SelectItem value="ssl">SSL — typically port 465</SelectItem>
-                      <SelectItem value="tls">TLS (STARTTLS) — typically port 587</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="mail-host">SMTP host</Label>
-                  <Input
-                    id="mail-host"
-                    type="text"
-                    placeholder="mail.example.com"
-                    value={mailHost}
-                    onChange={(e) => setMailHost(e.target.value)}
-                    className="bg-white/5 border-white/10"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="mail-port">SMTP port</Label>
-                  <Input
-                    id="mail-port"
-                    type="number"
-                    min={1}
-                    max={65535}
-                    step={1}
-                    placeholder="465"
-                    value={mailPort}
-                    onChange={(e) => setMailPort(e.target.value)}
-                    className="bg-white/5 border-white/10"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="mail-username">SMTP username</Label>
-                  <Input
-                    id="mail-username"
-                    type="text"
-                    autoComplete="off"
-                    placeholder="noreply@example.com"
-                    value={mailUsername}
-                    onChange={(e) => setMailUsername(e.target.value)}
-                    className="bg-white/5 border-white/10"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="mail-password">SMTP password</Label>
-                  <Input
-                    id="mail-password"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="SMTP password"
-                    value={mailPassword}
-                    onChange={(e) => setMailPassword(e.target.value)}
-                    className="bg-white/5 border-white/10"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="mail-from-address">From address</Label>
-                  <Input
-                    id="mail-from-address"
-                    type="email"
-                    placeholder="noreply@example.com"
-                    value={mailFromAddress}
-                    onChange={(e) => setMailFromAddress(e.target.value)}
-                    className="bg-white/5 border-white/10"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="mail-from-name">From name</Label>
-                  <Input
-                    id="mail-from-name"
-                    type="text"
-                    placeholder="Hey Solana"
-                    value={mailFromName}
-                    onChange={(e) => setMailFromName(e.target.value)}
-                    className="bg-white/5 border-white/10"
-                  />
-                </div>
-                <Button onClick={handleSaveMail} disabled={savingMail} className="w-fit">
-                  <Save className="mr-2 h-4 w-4" />
-                  {savingMail ? 'Saving...' : 'Save mail settings'}
-                </Button>
-              </div>
-            )}
+            <Button asChild className="bg-violet-600 hover:bg-violet-700">
+              <Link to="/email-settings">Open email settings</Link>
+            </Button>
           </CardContent>
         </Card>
 

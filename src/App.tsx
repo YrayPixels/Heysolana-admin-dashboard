@@ -38,6 +38,7 @@ import WhatsAppMessaging from "./pages/WhatsAppMessaging";
 import WhatsAppCampaignDetail from "./pages/WhatsAppCampaignDetail";
 import EmailMessaging from "./pages/EmailMessaging";
 import EmailCampaignDetail from "./pages/EmailCampaignDetail";
+import EmailSettings from "./pages/EmailSettings";
 import BugReports from "./pages/BugReports";
 import BugReportDetail from "./pages/BugReportDetail";
 import SupportInbox from "./pages/SupportInbox";
@@ -400,6 +401,15 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute>
             <EmailCampaignDetail />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/email-settings"
+        element={
+          <ProtectedRoute>
+            <EmailSettings />
           </ProtectedRoute>
         }
       />

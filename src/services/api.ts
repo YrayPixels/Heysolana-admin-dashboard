@@ -1710,7 +1710,8 @@ export type AdminInboxNotificationType =
   | 'transaction'
   | 'support_message'
   | 'whatsapp_reply'
-  | 'account_deletion';
+  | 'account_deletion'
+  | 'email_received';
 
 export interface AdminInboxNotification {
   id: number;
@@ -3114,6 +3115,7 @@ export type EmailTargetMode = "all" | "filtered" | "selected";
 
 export interface EmailCampaign {
   id: number;
+  mail_account_id?: number | null;
   name: string | null;
   campaign_key: string;
   status: "draft" | "sent";
@@ -3143,6 +3145,7 @@ export interface EmailCampaign {
 }
 
 export interface EmailCampaignPayload {
+  mail_account_id?: number | null;
   name?: string | null;
   subject: string;
   body: string;
@@ -3298,6 +3301,400 @@ export const sendEmailCampaign = async (
     const count = json.data?.queued_count ?? json.data?.recipient_count ?? 0;
     toast.success(`Queued ${count} email(s)`);
     return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+// ============ Mail accounts + admin mailbox ============
+
+export interface MailAccount {
+  id: number;
+  name: string;
+  from_address: string;
+  from_name: string | null;
+  mailer: string;
+  scheme: string;
+  host: string | null;
+  port: number | null;
+  username: string | null;
+  imap_host: string | null;
+  imap_port: number | null;
+  imap_encryption: string;
+  imap_username: string | null;
+  is_system_default: boolean;
+  is_active: boolean;
+  has_password: boolean;
+  has_imap_password: boolean;
+  has_imap: boolean;
+  last_imap_synced_at: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MailAccountPayload {
+  name: string;
+  from_address: string;
+  from_name?: string | null;
+  mailer?: string;
+  scheme?: string;
+  host?: string | null;
+  port?: number | null;
+  username?: string | null;
+  password?: string | null;
+  imap_host?: string | null;
+  imap_port?: number | null;
+  imap_encryption?: string | null;
+  imap_username?: string | null;
+  imap_password?: string | null;
+  is_active?: boolean;
+  is_system_default?: boolean;
+}
+
+export interface AdminMailMessage {
+  id: number;
+  mail_account_id: number;
+  folder: "inbox" | "sent";
+  direction: "inbound" | "outbound";
+  message_uid: string | null;
+  message_id: string | null;
+  from_address: string | null;
+  to_addresses: string[];
+  cc_addresses: string[];
+  bcc_addresses: string[];
+  subject: string | null;
+  snippet: string | null;
+  body_text?: string | null;
+  body_html?: string | null;
+  received_at: string | null;
+  sent_at: string | null;
+  is_read: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AdminMailOutbox {
+  id: number;
+  mail_account_id: number;
+  created_by: number | null;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  subject: string;
+  body_html: string | null;
+  body_text: string | null;
+  status: "queued" | "sent" | "failed";
+  error: string | null;
+  sent_at: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AdminMailPreferences {
+  default_mail_account_id: number | null;
+  is_personal_default: boolean;
+  system_default_mail_account_id: number | null;
+}
+
+export interface AdminDirectMailPayload {
+  mail_account_id: number;
+  to: string[];
+  cc?: string[];
+  bcc?: string[];
+  subject: string;
+  body_html?: string | null;
+  body_text?: string | null;
+  send_now?: boolean;
+}
+
+const getMailErrorMessage = (
+  json: { message?: string; errors?: Record<string, string[]> },
+  fallback: string
+): string => {
+  if (json.message) return json.message;
+  const firstError = json.errors ? Object.values(json.errors).flat()[0] : undefined;
+  return firstError ?? fallback;
+};
+
+export const getMailAccounts = async (): Promise<MailAccount[]> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail-accounts`);
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to fetch mail accounts: ${response.statusText}`));
+    }
+    return json.data ?? [];
+  } catch (error) {
+    handleError(error);
+    return [];
+  }
+};
+
+export const createMailAccount = async (
+  payload: MailAccountPayload
+): Promise<MailAccount | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail-accounts`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to create mail account: ${response.statusText}`));
+    }
+    toast.success(json.message ?? "Mail account created");
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const updateMailAccount = async (
+  id: number,
+  payload: Partial<MailAccountPayload>
+): Promise<MailAccount | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail-accounts/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to update mail account: ${response.statusText}`));
+    }
+    toast.success(json.message ?? "Mail account updated");
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const deleteMailAccount = async (id: number): Promise<boolean> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail-accounts/${id}`, {
+      method: "DELETE",
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to delete mail account: ${response.statusText}`));
+    }
+    toast.success(json.message ?? "Mail account deleted");
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};
+
+export const setSystemDefaultMailAccount = async (id: number): Promise<MailAccount | null> => {
+  try {
+    const response = await authenticatedFetch(
+      `${API_BASE_URL}/admin/mail-accounts/${id}/set-system-default`,
+      { method: "POST" }
+    );
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to set system default: ${response.statusText}`));
+    }
+    toast.success(json.message ?? "System default updated");
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const testMailAccountConnection = async (
+  id: number | null,
+  payload: Partial<MailAccountPayload> & { test_smtp?: boolean; test_imap?: boolean } = {}
+): Promise<{ smtp?: { ok: boolean; message: string }; imap?: { ok: boolean; message: string } } | null> => {
+  try {
+    const url = id
+      ? `${API_BASE_URL}/admin/mail-accounts/${id}/test-connection`
+      : `${API_BASE_URL}/admin/mail-accounts/test-connection`;
+    const response = await authenticatedFetch(url, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (json.data) {
+        toast.error(json.message ?? "Connection test failed");
+        return json.data;
+      }
+      throw new Error(getMailErrorMessage(json, `Connection test failed: ${response.statusText}`));
+    }
+    toast.success(json.message ?? "Connection tests passed");
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const getAdminMailPreferences = async (): Promise<AdminMailPreferences | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail/preferences`);
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to load mail preferences: ${response.statusText}`));
+    }
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const updateAdminMailPreferences = async (
+  default_mail_account_id: number | null
+): Promise<AdminMailPreferences | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail/preferences`, {
+      method: "PUT",
+      body: JSON.stringify({ default_mail_account_id }),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to save mail preferences: ${response.statusText}`));
+    }
+    toast.success(json.message ?? "Mail preferences saved");
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const getAdminMailMessages = async (params: {
+  account_id: number;
+  folder?: "inbox" | "sent";
+  page?: number;
+  per_page?: number;
+  search?: string;
+}): Promise<{
+  data: AdminMailMessage[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    unread: number;
+  };
+} | null> => {
+  try {
+    const query = new URLSearchParams();
+    query.set("account_id", String(params.account_id));
+    if (params.folder) query.set("folder", params.folder);
+    if (params.page) query.set("page", String(params.page));
+    if (params.per_page) query.set("per_page", String(params.per_page));
+    if (params.search) query.set("search", params.search);
+
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail/messages?${query}`);
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to fetch messages: ${response.statusText}`));
+    }
+    return { data: json.data ?? [], meta: json.meta };
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const getAdminMailMessage = async (id: number): Promise<AdminMailMessage | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail/messages/${id}`);
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to fetch message: ${response.statusText}`));
+    }
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const markAdminMailMessageRead = async (id: number): Promise<AdminMailMessage | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail/messages/${id}/read`, {
+      method: "POST",
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to mark message read: ${response.statusText}`));
+    }
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const syncAdminMailInbox = async (
+  account_id: number,
+  limit = 50
+): Promise<{ imported: number; skipped: number } | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail/sync`, {
+      method: "POST",
+      body: JSON.stringify({ account_id, limit }),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Inbox sync failed: ${response.statusText}`));
+    }
+    toast.success(`Synced inbox (${json.data?.imported ?? 0} new)`);
+    return json.data ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const sendAdminDirectMail = async (
+  payload: AdminDirectMailPayload
+): Promise<AdminMailOutbox | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/mail/send`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to send email: ${response.statusText}`));
+    }
+    toast.success(json.message ?? "Email queued");
+    return json.data?.outbox ?? null;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const getAdminMailOutbox = async (params: {
+  account_id?: number;
+  status?: string;
+  per_page?: number;
+} = {}): Promise<{ data: AdminMailOutbox[]; meta: Record<string, number> } | null> => {
+  try {
+    const query = new URLSearchParams();
+    if (params.account_id) query.set("account_id", String(params.account_id));
+    if (params.status) query.set("status", params.status);
+    if (params.per_page) query.set("per_page", String(params.per_page));
+
+    const response = await authenticatedFetch(
+      `${API_BASE_URL}/admin/mail/outbox${query.toString() ? `?${query}` : ""}`
+    );
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(getMailErrorMessage(json, `Failed to fetch outbox: ${response.statusText}`));
+    }
+    return { data: json.data ?? [], meta: json.meta };
   } catch (error) {
     handleError(error);
     return null;
