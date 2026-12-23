@@ -40,6 +40,7 @@ import EmailMessaging from "./pages/EmailMessaging";
 import EmailCampaignDetail from "./pages/EmailCampaignDetail";
 import EmailSettings from "./pages/EmailSettings";
 import BugReports from "./pages/BugReports";
+import BugReportGroupDetail from "./pages/BugReportGroupDetail";
 import BugReportDetail from "./pages/BugReportDetail";
 import SupportInbox from "./pages/SupportInbox";
 import SupportConversationDetail from "./pages/SupportConversationDetail";
@@ -419,6 +420,15 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute>
             <BugReports />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/bug-reports/group/:fingerprint"
+        element={
+          <ProtectedRoute>
+            <BugReportGroupDetail />
           </ProtectedRoute>
         }
       />

@@ -11,6 +11,7 @@ import {
   Save,
   Search,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,12 +35,12 @@ import {
 } from '@/components/ui/alert-dialog';
 import DashboardLayout from '@/layouts/DashboardLayout';
 import {
-  bulkDeleteBugReports,
-  BugReport,
+  BugReportGroup,
   BugReportSeverity,
   BugReportStatus,
+  bulkDeleteBugReportGroups,
   clearBugReports,
-  getBugReports,
+  getBugReportGroups,
   getBugReportStats,
   getProcessingFeeSettings,
   updateProcessingFeeSettings,
@@ -59,7 +60,7 @@ const SOURCE_OPTIONS: { value: string; label: string }[] = [
   { value: 'mobile', label: 'Mobile app' },
 ];
 
-function formatDate(iso: string | undefined) {
+function formatDate(iso: string | undefined | null) {
   if (!iso) return '—';
   return new Date(iso).toLocaleString(undefined, {
     dateStyle: 'short',
@@ -101,7 +102,7 @@ const BugReports = () => {
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [page, setPage] = useState(1);
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [selectedFingerprints, setSelectedFingerprints] = useState<string[]>([]);
   const [clearDialog, setClearDialog] = useState<'fixed' | 'all' | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [notificationEmail, setNotificationEmail] = useState('');
@@ -137,7 +138,7 @@ const BugReports = () => {
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['bug-reports', statusTab, severityFilter, typeFilter, sourceFilter, search, page],
     queryFn: () =>
-      getBugReports({
+      getBugReportGroups({
         status: statusTab === 'all' ? undefined : statusTab,
         severity: severityFilter === 'all' ? undefined : severityFilter,
         type: typeFilter === 'all' ? undefined : typeFilter,
@@ -148,18 +149,18 @@ const BugReports = () => {
       }),
   });
 
-  const reports = data?.data ?? [];
+  const groups = data?.data ?? [];
   const meta = data?.meta;
-  const allSelected = reports.length > 0 && selectedIds.length === reports.length;
+  const allSelected = groups.length > 0 && selectedFingerprints.length === groups.length;
 
   const toggleSelectAll = () => {
-    if (allSelected) setSelectedIds([]);
-    else setSelectedIds(reports.map((r) => r.id));
+    if (allSelected) setSelectedFingerprints([]);
+    else setSelectedFingerprints(groups.map((g) => g.fingerprint));
   };
 
-  const toggleSelect = (id: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+  const toggleSelect = (fingerprint: string) => {
+    setSelectedFingerprints((prev) =>
+      prev.includes(fingerprint) ? prev.filter((x) => x !== fingerprint) : [...prev, fingerprint]
     );
   };
 
@@ -167,14 +168,14 @@ const BugReports = () => {
     e.preventDefault();
     setSearch(searchInput);
     setPage(1);
-    setSelectedIds([]);
+    setSelectedFingerprints([]);
   };
 
   const handleBulkDelete = async () => {
-    if (selectedIds.length === 0) return;
+    if (selectedFingerprints.length === 0) return;
     setIsDeleting(true);
-    await bulkDeleteBugReports(selectedIds);
-    setSelectedIds([]);
+    await bulkDeleteBugReportGroups(selectedFingerprints);
+    setSelectedFingerprints([]);
     setIsDeleting(false);
     queryClient.invalidateQueries({ queryKey: ['bug-reports'] });
     queryClient.invalidateQueries({ queryKey: ['bug-report-stats'] });
@@ -184,14 +185,14 @@ const BugReports = () => {
     setIsDeleting(true);
     await clearBugReports(scope);
     setClearDialog(null);
-    setSelectedIds([]);
+    setSelectedFingerprints([]);
     setIsDeleting(false);
     queryClient.invalidateQueries({ queryKey: ['bug-reports'] });
     queryClient.invalidateQueries({ queryKey: ['bug-report-stats'] });
   };
 
-  const openReport = (report: BugReport) => {
-    navigate(`/bug-reports/${report.id}`);
+  const openGroup = (group: BugReportGroup) => {
+    navigate(`/bug-reports/group/${group.fingerprint}`);
   };
 
   return (
@@ -201,7 +202,7 @@ const BugReports = () => {
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Bugs & Logs</h1>
             <p className="text-muted-foreground">
-              Track incoming reports, triage by severity, and move through the pipeline.
+              Repeated issues are grouped together with how often they happen and how many customers they hit.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -309,7 +310,7 @@ const BugReports = () => {
                 onValueChange={(v) => {
                   setStatusTab(v);
                   setPage(1);
-                  setSelectedIds([]);
+                  setSelectedFingerprints([]);
                 }}
               >
                 <TabsList>
@@ -346,7 +347,7 @@ const BugReports = () => {
                     Search
                   </Button>
                 </form>
-                <Select value={severityFilter} onValueChange={(v) => { setSeverityFilter(v); setPage(1); setSelectedIds([]); }}>
+                <Select value={severityFilter} onValueChange={(v) => { setSeverityFilter(v); setPage(1); setSelectedFingerprints([]); }}>
                   <SelectTrigger className="w-full sm:w-[140px]">
                     <SelectValue placeholder="Severity" />
                   </SelectTrigger>
@@ -357,7 +358,7 @@ const BugReports = () => {
                     <SelectItem value="info">Info</SelectItem>
                   </SelectContent>
                 </Select>
-                <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setPage(1); setSelectedIds([]); }}>
+                <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setPage(1); setSelectedFingerprints([]); }}>
                   <SelectTrigger className="w-full sm:w-[120px]">
                     <SelectValue placeholder="Type" />
                   </SelectTrigger>
@@ -372,7 +373,7 @@ const BugReports = () => {
                   onValueChange={(v) => {
                     setSourceFilter(v);
                     setPage(1);
-                    setSelectedIds([]);
+                    setSelectedFingerprints([]);
                   }}
                 >
                   <SelectTrigger className="w-full sm:w-[150px]">
@@ -386,7 +387,7 @@ const BugReports = () => {
                     ))}
                   </SelectContent>
                 </Select>
-                {selectedIds.length > 0 && (
+                {selectedFingerprints.length > 0 && (
                   <Button
                     variant="destructive"
                     size="sm"
@@ -394,7 +395,7 @@ const BugReports = () => {
                     disabled={isDeleting}
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
-                    Delete ({selectedIds.length})
+                    Delete ({selectedFingerprints.length})
                   </Button>
                 )}
               </div>
@@ -407,7 +408,7 @@ const BugReports = () => {
                   <Skeleton key={i} className="h-12 w-full" />
                 ))}
               </div>
-            ) : reports.length === 0 ? (
+            ) : groups.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                 <Bug className="mb-2 h-10 w-10 opacity-50" />
                 <p>No reports in this view</p>
@@ -424,48 +425,59 @@ const BugReports = () => {
                           aria-label="Select all"
                         />
                       </TableHead>
-                      <TableHead>Title</TableHead>
+                      <TableHead>Bug</TableHead>
+                      <TableHead>Times</TableHead>
+                      <TableHead>Customers</TableHead>
                       <TableHead>Severity</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Type</TableHead>
                       <TableHead>Source</TableHead>
-                      <TableHead>Reported</TableHead>
+                      <TableHead>Last seen</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {reports.map((report) => (
+                    {groups.map((group) => (
                       <TableRow
-                        key={report.id}
+                        key={group.fingerprint}
                         className="cursor-pointer hover:bg-muted/50"
-                        onClick={() => openReport(report)}
+                        onClick={() => openGroup(group)}
                       >
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <Checkbox
-                            checked={selectedIds.includes(report.id)}
-                            onCheckedChange={() => toggleSelect(report.id)}
-                            aria-label={`Select report ${report.id}`}
+                            checked={selectedFingerprints.includes(group.fingerprint)}
+                            onCheckedChange={() => toggleSelect(group.fingerprint)}
+                            aria-label={`Select bug group ${group.title ?? group.fingerprint}`}
                           />
                         </TableCell>
                         <TableCell>
-                          <div className="font-medium line-clamp-1">{report.title}</div>
-                          {report.summary && (
+                          <div className="font-medium line-clamp-1">{group.title ?? 'Untitled bug'}</div>
+                          {group.summary && (
                             <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                              {report.summary}
+                              {group.summary}
                             </p>
                           )}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={severityVariant(report.severity)}>
-                            {report.severity}
+                          <Badge variant="outline">{group.occurrence_count}×</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <span className="inline-flex items-center gap-1 text-sm">
+                            <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                            {group.customers_affected}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={severityVariant(group.severity)}>
+                            {group.severity}
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={statusVariant(report.status)}>{report.status}</Badge>
+                          <Badge variant={statusVariant(group.status)}>{group.status}</Badge>
                         </TableCell>
-                        <TableCell className="capitalize">{report.type}</TableCell>
-                        <TableCell>{report.source ?? '—'}</TableCell>
+                        <TableCell className="capitalize">{group.type ?? '—'}</TableCell>
+                        <TableCell>{group.source ?? '—'}</TableCell>
                         <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
-                          {formatDate(report.created_at)}
+                          {formatDate(group.last_seen_at)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -475,7 +487,7 @@ const BugReports = () => {
                 {meta && meta.last_page > 1 && (
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mt-4">
                     <p className="text-sm text-muted-foreground">
-                      Page {meta.current_page} of {meta.last_page} ({meta.total} total)
+                      Page {meta.current_page} of {meta.last_page} ({meta.total} grouped bugs)
                     </p>
                     <div className="flex gap-2">
                       <Button

@@ -367,7 +367,11 @@ const UserDetail = () => {
                                 <TableRow key={report.id}>
                                   <TableCell>
                                     <Link
-                                      to={`/bug-reports/${report.id}`}
+                                      to={
+                                        report.fingerprint
+                                          ? `/bug-reports/group/${report.fingerprint}`
+                                          : `/bug-reports/${report.id}`
+                                      }
                                       className="font-medium hover:underline"
                                     >
                                       {report.title}

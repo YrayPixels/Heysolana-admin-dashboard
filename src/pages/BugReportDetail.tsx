@@ -119,7 +119,11 @@ const BugReportDetail = () => {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => navigate('/bug-reports')}
+              onClick={() =>
+                report?.fingerprint
+                  ? navigate(`/bug-reports/group/${report.fingerprint}`)
+                  : navigate('/bug-reports')
+              }
               aria-label="Back to pipeline"
             >
               <ArrowLeft className="h-4 w-4" />

@@ -3812,6 +3812,7 @@ export interface BugReport {
   severity: BugReportSeverity;
   status: BugReportStatus;
   title: string;
+  fingerprint?: string | null;
   summary: string | null;
   details: string | null;
   stack_trace: string | null;
@@ -3826,6 +3827,25 @@ export interface BugReport {
   user: BugReportUser | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface BugReportGroup {
+  fingerprint: string;
+  title: string | null;
+  summary: string | null;
+  type: BugReportType | null;
+  source: string | null;
+  severity: BugReportSeverity;
+  status: BugReportStatus;
+  occurrence_count: number;
+  customers_affected: number;
+  latest_report_id: number | null;
+  first_seen_at: string | null;
+  last_seen_at: string | null;
+}
+
+export interface BugReportGroupDetail extends BugReportGroup {
+  occurrences: BugReport[];
 }
 
 export interface BugReportsFilters {
@@ -3849,6 +3869,28 @@ export interface BugReportsResponse {
   };
 }
 
+export interface BugReportGroupsResponse {
+  success: boolean;
+  data: BugReportGroup[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+}
+
+export interface BugReportGroupResponse {
+  success: boolean;
+  data: BugReportGroupDetail;
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+}
+
 export interface BugReportStats {
   new: number;
   pending: number;
@@ -3858,21 +3900,43 @@ export interface BugReportStats {
   open_warning: number;
 }
 
+function bugReportFilterParams(filters: BugReportsFilters = {}): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filters.status) params.set('status', filters.status);
+  if (filters.severity) params.set('severity', filters.severity);
+  if (filters.type) params.set('type', filters.type);
+  if (filters.source) params.set('source', filters.source);
+  if (filters.search) params.set('search', filters.search);
+  if (filters.page) params.set('page', String(filters.page));
+  if (filters.per_page) params.set('per_page', String(filters.per_page));
+  return params;
+}
+
 export const getBugReports = async (
   filters: BugReportsFilters = {}
 ): Promise<BugReportsResponse | null> => {
   try {
-    const params = new URLSearchParams();
-    if (filters.status) params.set('status', filters.status);
-    if (filters.severity) params.set('severity', filters.severity);
-    if (filters.type) params.set('type', filters.type);
-    if (filters.source) params.set('source', filters.source);
-    if (filters.search) params.set('search', filters.search);
-    if (filters.page) params.set('page', String(filters.page));
-    if (filters.per_page) params.set('per_page', String(filters.per_page));
-    const url = `${API_BASE_URL}/admin/bug-reports${params.toString() ? `?${params.toString()}` : ''}`;
+    const params = bugReportFilterParams(filters);
+    params.set('grouped', '0');
+    const url = `${API_BASE_URL}/admin/bug-reports?${params.toString()}`;
     const response = await authenticatedFetch(url);
     if (!response.ok) throw new Error(`Failed to fetch bug reports: ${response.statusText}`);
+    return await response.json();
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const getBugReportGroups = async (
+  filters: BugReportsFilters = {}
+): Promise<BugReportGroupsResponse | null> => {
+  try {
+    const params = bugReportFilterParams(filters);
+    params.set('grouped', '1');
+    const url = `${API_BASE_URL}/admin/bug-reports?${params.toString()}`;
+    const response = await authenticatedFetch(url);
+    if (!response.ok) throw new Error(`Failed to fetch bug groups: ${response.statusText}`);
     return await response.json();
   } catch (error) {
     handleError(error);
@@ -3889,6 +3953,80 @@ export const getBugReportStats = async (): Promise<BugReportStats | null> => {
   } catch (error) {
     handleError(error);
     return null;
+  }
+};
+
+export const getBugReportGroup = async (
+  fingerprint: string,
+  page = 1,
+  perPage = 20
+): Promise<BugReportGroupResponse | null> => {
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      per_page: String(perPage),
+    });
+    const response = await authenticatedFetch(
+      `${API_BASE_URL}/admin/bug-reports/groups/${fingerprint}?${params.toString()}`
+    );
+    if (!response.ok) throw new Error(`Failed to fetch bug group: ${response.statusText}`);
+    return await response.json();
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const updateBugReportGroupStatus = async (
+  fingerprint: string,
+  status: BugReportStatus
+): Promise<{ success: boolean; data: BugReportGroup } | null> => {
+  try {
+    const response = await authenticatedFetch(
+      `${API_BASE_URL}/admin/bug-reports/groups/${fingerprint}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }
+    );
+    const json = await response.json();
+    if (!response.ok) throw new Error(json.message || `Failed to update group status: ${response.statusText}`);
+    toast.success('Group status updated');
+    return json;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const deleteBugReportGroup = async (fingerprint: string): Promise<boolean> => {
+  try {
+    const response = await authenticatedFetch(
+      `${API_BASE_URL}/admin/bug-reports/groups/${fingerprint}`,
+      { method: 'DELETE' }
+    );
+    if (!response.ok) throw new Error(`Failed to delete bug group: ${response.statusText}`);
+    toast.success('Bug group deleted');
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};
+
+export const bulkDeleteBugReportGroups = async (fingerprints: string[]): Promise<number> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/bug-reports/groups/bulk-delete`, {
+      method: 'POST',
+      body: JSON.stringify({ fingerprints }),
+    });
+    const json = await response.json();
+    if (!response.ok) throw new Error(json.message || `Failed to delete bug groups: ${response.statusText}`);
+    toast.success(json.message || 'Bug groups deleted');
+    return json.deleted_count ?? fingerprints.length;
+  } catch (error) {
+    handleError(error);
+    return 0;
   }
 };
 
