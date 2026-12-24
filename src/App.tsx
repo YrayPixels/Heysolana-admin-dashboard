@@ -21,6 +21,7 @@ import JumiaOrderDetail from "./pages/JumiaOrderDetail";
 import CrossmintOrderDetail from "./pages/CrossmintOrderDetail";
 import ChowdeckOrderDetail from "./pages/ChowdeckOrderDetail";
 import Settings from "./pages/Settings";
+import PajCashSettings from "./pages/PajCashSettings";
 import WalletTypes from "./pages/WalletTypes";
 import KycTypes from "./pages/KycTypes";
 import Admins from "./pages/Admins";
@@ -258,6 +259,15 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute>
             <WalletTypes />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/pajcash"
+        element={
+          <ProtectedRoute>
+            <PajCashSettings />
           </ProtectedRoute>
         }
       />

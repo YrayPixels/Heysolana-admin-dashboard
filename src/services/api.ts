@@ -4963,3 +4963,64 @@ export const syncWalletTypeKyc = async (
     return null;
   }
 };
+
+export interface PajCashWebhookSettings {
+  paj_configured: boolean;
+  secret_configured: boolean;
+  secret_hint: string | null;
+  webhook_url: string;
+  suggested_webhook_url: string;
+  kyc_webhook_url: string;
+  ramp_webhook_url: string;
+  payment_webhook_url: string;
+  kyc_callback_url: string;
+}
+
+export const fetchPajCashWebhookSettings = async (): Promise<PajCashWebhookSettings | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/pajcash/webhooks`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Failed to load PajCash webhook settings");
+    return data.data as PajCashWebhookSettings;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const updatePajCashWebhookSettings = async (payload: {
+  webhook_url: string;
+  webhook_secret?: string;
+  apply_to_paj?: boolean;
+}): Promise<PajCashWebhookSettings | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/pajcash/webhooks`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Failed to save PajCash webhook settings");
+    toast.success(data.message || "PajCash webhook settings saved");
+    return data.data as PajCashWebhookSettings;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
+export const testPajCashWebhook = async (
+  type: "KYC" | "RAMP" | "PAYMENT"
+): Promise<{ type: string; url?: string | null; delivered: boolean; error?: string | null } | null> => {
+  try {
+    const response = await authenticatedFetch(`${API_BASE_URL}/admin/pajcash/webhooks/test`, {
+      method: "POST",
+      body: JSON.stringify({ type }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Failed to test PajCash webhook");
+    return data.data;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
