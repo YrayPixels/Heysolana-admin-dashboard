@@ -61,6 +61,11 @@ const WalletTypes = () => {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [activeRail, setActiveRail] = useState("pajcash");
   const [targetTier, setTargetTier] = useState("1");
+  const [editName, setEditName] = useState("");
+  const [editSlug, setEditSlug] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editNetwork, setEditNetwork] = useState("");
+  const [editSortOrder, setEditSortOrder] = useState("0");
   const [selectedKyc, setSelectedKyc] = useState<
     Record<number, { checked: boolean; required: boolean }>
   >({});
@@ -81,6 +86,11 @@ const WalletTypes = () => {
     const vfd = (cfg.vfd || {}) as Record<string, unknown>;
     setActiveRail(String(cfg.active_rail || "pajcash"));
     setTargetTier(String(vfd.target_tier || "1"));
+    setEditName(wt.name || "");
+    setEditSlug(wt.slug || "");
+    setEditDescription(wt.description || "");
+    setEditNetwork(wt.network || "");
+    setEditSortOrder(String(wt.sort_order ?? 0));
     const map: Record<number, { checked: boolean; required: boolean }> = {};
     for (const k of kycTypes) {
       const attached = wt.kyc_types?.find((x) => x.id === k.id);
@@ -156,10 +166,16 @@ const WalletTypes = () => {
 
   const saveEdit = async () => {
     if (!editing) return;
+    if (!editName.trim()) {
+      toast.error("Name is required");
+      return;
+    }
     setSubmitting(true);
 
     const provider_config =
-      editing.slug === "fiat_ngn" || editing.category === "fiat"
+      editing.slug === "fiat_ngn" ||
+      editing.slug === "naira" ||
+      editing.category === "fiat"
         ? {
             ...(editing.provider_config || {}),
             active_rail: activeRail,
@@ -172,7 +188,14 @@ const WalletTypes = () => {
           }
         : editing.provider_config;
 
-    const updated = await updateWalletType(editing.id, { provider_config });
+    const updated = await updateWalletType(editing.id, {
+      name: editName.trim(),
+      description: editDescription.trim() || null,
+      network: editNetwork.trim() || null,
+      sort_order: Number(editSortOrder) || 0,
+      provider_config,
+      ...(editing.is_builtin ? {} : { slug: editSlug.trim() || undefined }),
+    });
     const kycPayload = Object.entries(selectedKyc)
       .filter(([, v]) => v.checked)
       .map(([id, v], index) => ({
@@ -401,13 +424,62 @@ const WalletTypes = () => {
             <DialogHeader>
               <DialogTitle>Configure {editing?.name}</DialogTitle>
               <DialogDescription>
-                Set provider rail and KYC requirements for this wallet type.
+                Edit the name, description, rail, and KYC requirements for this wallet type.
               </DialogDescription>
             </DialogHeader>
             {editing && (
               <div className="grid gap-4 py-2">
+                <div className="space-y-2">
+                  <Label>Name</Label>
+                  <Input
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="bg-white/5 border-white/10"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Slug</Label>
+                  <Input
+                    value={editSlug}
+                    onChange={(e) => setEditSlug(e.target.value)}
+                    disabled={Boolean(editing.is_builtin)}
+                    className="bg-white/5 border-white/10"
+                  />
+                  {editing.is_builtin ? (
+                    <p className="text-xs text-muted-foreground">
+                      Builtin slugs stay fixed so the app keeps using the same wallet.
+                    </p>
+                  ) : null}
+                </div>
+                <div className="space-y-2">
+                  <Label>Description</Label>
+                  <Input
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    className="bg-white/5 border-white/10"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label>Network</Label>
+                    <Input
+                      value={editNetwork}
+                      onChange={(e) => setEditNetwork(e.target.value)}
+                      className="bg-white/5 border-white/10"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Sort order</Label>
+                    <Input
+                      value={editSortOrder}
+                      onChange={(e) => setEditSortOrder(e.target.value)}
+                      className="bg-white/5 border-white/10"
+                    />
+                  </div>
+                </div>
                 {(editing.category === "fiat" ||
-                  editing.slug === "fiat_ngn") && (
+                  editing.slug === "fiat_ngn" ||
+                  editing.slug === "naira") && (
                   <>
                     <div className="space-y-2">
                       <Label>Active NGN rail</Label>

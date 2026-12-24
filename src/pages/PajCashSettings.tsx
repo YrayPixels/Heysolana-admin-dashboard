@@ -182,7 +182,7 @@ const PajCashSettings = () => {
 
                 {settings?.kyc_callback_url ? (
                   <p className="text-xs text-muted-foreground">
-                    Hosted KYC returns to {settings.kyc_callback_url}
+                    Hosted KYC returns to {settings.kyc_callback_url}, then back into the app
                   </p>
                 ) : null}
 
