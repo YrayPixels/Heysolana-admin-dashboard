@@ -26,6 +26,7 @@ import {
   Wallet,
   X,
   TrendingUp,
+  Landmark,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -105,6 +106,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "System",
     items: [
       { name: "Wallet types", icon: <Wallet className="h-5 w-5" />, path: "/wallet-types" },
+      { name: "PajCash", icon: <Landmark className="h-5 w-5" />, path: "/pajcash" },
       { name: "KYC types", icon: <ShieldCheck className="h-5 w-5" />, path: "/kyc-types" },
       { name: "Settings", icon: <Settings className="h-5 w-5" />, path: "/settings" },
       { name: "Profile", icon: <User className="h-5 w-5" />, path: "/profile" },
